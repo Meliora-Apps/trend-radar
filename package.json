@@ -12,10 +12,13 @@
     "collect": "node src/collect/cli.js",
     "finalize": "node src/collect/finalize.js",
     "web": "vite",
+    "local:build": "node src/export/local-build.js",
+    "local": "vite --config vite.local.config.js",
     "build": "vite build",
     "upload": "node src/export/upload.js"
   },
   "devDependencies": {
+    "google-play-scraper": "10.1.4",
     "vite": "^8.3.5"
   },
   "dependencies": {

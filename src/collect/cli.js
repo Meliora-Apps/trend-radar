@@ -12,6 +12,11 @@ const { values } = parseArgs({
     date: { type: 'string' },
     data: { type: 'string', default: 'data' },
     smoke: { type: 'boolean', default: false },
+    // Ritmul cererilor si cat timp se clasifica (implicit: valorile din clients.js / run-country.js).
+    // Ritmul din cloud (convex/collect.js): --light-ms 400 --search-ms 3200 --classify-min 30
+    'light-ms': { type: 'string' },
+    'search-ms': { type: 'string' },
+    'classify-min': { type: 'string' },
   },
 });
 
@@ -25,8 +30,12 @@ if (!COUNTRIES.includes(country)) {
 const budget = values.smoke
   ? { prefixes: prefixesFor(country).slice(0, 30), expandMax: 10, chartGenres: [6014, 6008], classifyMax: 20, appMetaMax: 100 }
   : {};
+if (values['classify-min']) budget.classifyMs = Number(values['classify-min']) * 60_000;
 
-const apple = makeAppleClient({ retry: makeRetry({ log: console.log }) });
+const pace = {};
+if (values['light-ms']) pace.lightMs = Number(values['light-ms']);
+if (values['search-ms']) pace.searchMs = Number(values['search-ms']);
+const apple = makeAppleClient({ retry: makeRetry({ log: console.log }), ...pace });
 const summary = await runCountry({
   country, date: values.date ?? todayUTC(), dataDir: values.data, apple, budget, smoke: values.smoke,
 });
