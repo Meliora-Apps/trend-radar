@@ -33,9 +33,12 @@ const SEARCH_PHASES = new Set(['classify', 'upcoming']);
 // la timp (la 20 de cereri pe minut, clasificarea intreaga ar dura ore); fiecare are totusi cel putin
 // SEARCH_MIN_MS. Coada clasificarii incepe cu cuvintele noi si cele mari, iar restul ramane pentru zilele urmatoare.
 export const SEARCH_MIN_MS = 3 * 60_000;
+// job.classifyMinMs (pus de collect.start cand cautarea merge prin intermediar, fara limita de ~20/min a adresei
+// Convex): clasificarea primeste atat, nu doar SEARCH_MIN_MS, ca sa se goleasca coada (mii de cuvinte pe tara).
 function searchDeadline(j, now) {
   const cap = j.phase === 'classify' ? now + CLASSIFY_MS : Infinity;
-  return j.searchUntil == null ? cap : Math.min(cap, Math.max(j.searchUntil, now + SEARCH_MIN_MS));
+  const min = j.phase === 'classify' && j.classifyMinMs ? j.classifyMinMs : SEARCH_MIN_MS;
+  return j.searchUntil == null ? cap : Math.min(cap, Math.max(j.searchUntil, now + min));
 }
 
 export const newJob = (country, date, lane = null) => ({

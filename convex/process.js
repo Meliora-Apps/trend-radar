@@ -35,6 +35,7 @@ import { appFiles, grossingIds, upcomingTermsFrom } from '../src/collect/steps.j
 import { collectPlan, appState } from '../src/compute/plan.js';
 import { compactCopy, packStream, unpackStream, copyValue, copyDue } from '../src/export/dbcopy.js';
 import { listVariants, TERM_SHARDS, APP_SHARDS } from '../src/export/build.js';
+import { searchProxy } from './searchProxy';
 import {
   countryParts, mergeMeta, mergeLists, mergeTermGroup, mergeAppGroup, unpack, fromPiece,
   LIST_GROUPS, TERM_GROUPS, APP_GROUPS,
@@ -543,7 +544,7 @@ export const addUpcoming = internalAction({
     const raw = await ctx.runQuery(internal.store.rawOf, { kind: 'days', date, country });
     if (!raw) throw new Error(`lipseste ziua ${date}/${country}`);
     const day = JSON.parse(gunzipSync(await blobOf(ctx, raw.storageId)).toString('utf8'));
-    const apple = makeAppleClient({ retry: makeRetry({ retries: 2, baseDelayMs: 15_000, log: console.log }) });
+    const apple = makeAppleClient({ searchProxy: searchProxy(), retry: makeRetry({ retries: 2, baseDelayMs: 15_000, log: console.log }) });
     const deadline = Date.now() + 8 * 60_000;
     const upcoming = [];
     for (const term of upcomingTermsFrom(day.charts)) {

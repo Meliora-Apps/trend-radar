@@ -10,6 +10,7 @@ import { makePacer, makeRetry } from '../src/apple/net.js';
 import { LANES, newJob, phaseItems, preparePhase, work } from '../src/collect/worker.js';
 import { checkLanes, noPrev } from '../src/collect/check.js';
 import { todayUTC } from '../src/util/dates.js';
+import { searchProxy } from './searchProxy';
 
 const TICK_MS = 4 * 60_000; // o bucata de lucru (plus reincercarile in curs: max ~2 min)
 const LEASE_MS = 9 * 60_000; // cat timp o bucata are colectarea "rezervata"
@@ -34,6 +35,11 @@ const NEEDS_TERMS = new Set(['classify']);
 // revenirea (-2% la raspuns) ar dura prea mult. Cand Apple refuza tot (adresa blocata), pasii cu cautare se opresc
 // (SEARCH_BLOCKED_* in worker.js).
 const PACE = { hints: [200, 2000], rss: [200, 2000], lookup: [667, 4000], search: [3200, 6000] };
+// Prin intermediarul de pe Vercel (searchProxy) cautarea nu mai iese de pe adresa Convex: 1 cerere/s (probat pe
+// 24 dec 2026: 6 x 20 de cereri la 1 s in paralel = 120/120 OK); la 429 ritmul se rareste singur, ca mai sus.
+const PACE_PROXY = { ...PACE, search: [1000, 6000] };
+// Cu intermediar, clasificarea primeste cel putin atat (nu doar SEARCH_MIN_MS): ~400 de cuvinte pe tara pe zi.
+const CLASSIFY_MIN_PROXY_MS = 40 * 60_000;
 const PAUSE_MS = 20_000;
 // Pasii cu cautare (clasificarea, precomenzile) se incheie la atat dupa pornirea colectarii (vezi SEARCH_MIN_MS
 // in src/collect/worker.js), ca ziua sa fie gata in ~30 de minute; restul pasilor merg pana la capat.
@@ -64,7 +70,7 @@ export const start = internalMutation({
     await ctx.db.insert('runs', { date, status: 'collecting', startedAt: now, lease: 0, ticks: 0, log: [] });
     for (const cc of COUNTRIES) {
       for (const lane of Object.keys(LANES)) {
-        const job = { ...newJob(cc, date, lane), searchUntil: now + SEARCH_WINDOW_MS, ...(smoke ? { smoke: true } : {}) };
+        const job = { ...newJob(cc, date, lane), searchUntil: now + SEARCH_WINDOW_MS, ...(searchProxy() ? { classifyMinMs: CLASSIFY_MIN_PROXY_MS } : {}), ...(smoke ? { smoke: true } : {}) };
         await ctx.db.insert('jobs', { date, country: cc, job, parts: [] });
       }
     }
@@ -111,7 +117,7 @@ async function runLane(ctx, j, { deadline, log, pacers, retry, gate }) {
   const parts = [...j.parts];
   const added = [];
   const dropped = [];
-  const apple = makeAppleClient({ pacers, retry });
+  const apple = makeAppleClient({ pacers, retry, searchProxy: searchProxy() });
   while (job.phase !== 'done' && Date.now() < deadline) {
     const phase = job.phase;
     const needs = PREP_NEEDS[phase];
@@ -157,7 +163,7 @@ export const tick = internalAction({
 
     // Tarile si benzile lor lucreaza in paralel, cu ritmuri comune pe servicii (o singura adresa IP). O banda care
     // termina un pas trece direct la urmatorul (nu asteapta sfarsitul bucatii).
-    const pacers = Object.fromEntries(Object.entries(PACE).map(([k, [min, max]]) => [k, makePacer(min, { maxMs: max, pauseMs: PAUSE_MS, startMs: claimed.pace?.[k], until: deadline })]));
+    const pacers = Object.fromEntries(Object.entries(searchProxy() ? PACE_PROXY : PACE).map(([k, [min, max]]) => [k, makePacer(min, { maxMs: max, pauseMs: PAUSE_MS, startMs: claimed.pace?.[k], until: deadline })]));
     const retry = makeRetry({ retries: 4, baseDelayMs: 5_000, rateLimitDelayMs: 0, log });
     const gate = { denied: 0, ...claimed.searchGate }; // 403 la rand la cautare, in toate benzile (SEARCH_BLOCKED_SHARED)
     const t0 = Date.now();

@@ -790,7 +790,7 @@ async function liveCheck(app) {
 }
 
 const CHECK_STEP = 3; // cuvinte pe apel: progres vizibil la ~10 s
-const SEC_PER_TERM = 3.4;
+const SEC_PER_TERM = 1.5; // cautarea merge prin intermediarul de pe Vercel: ~1 cerere pe secunda
 const CHECK_TIMEOUT_MS = globalThis.TR_CHECK_TIMEOUT_MS ?? 60000; // un apel normal dureaza ~11 s; peste 1 min = conexiune blocata (ex. dupa sleep)
 const timed = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('serverul nu a răspuns la timp')), ms))]);
 async function checkStep(path) {

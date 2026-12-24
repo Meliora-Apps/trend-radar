@@ -217,3 +217,18 @@ test('client.searchRank: locul app-ului in primele 200, null daca lipseste', asy
   assert.deepEqual(await apple.searchRank('x', 'GB', 1), { position: null, total: 3 });
   assert.match(seen, /country=gb&.*limit=200/);
 });
+
+test('searchProxy: cautarea trece prin intermediar (cu parola), restul cererilor merg direct la Apple', async () => {
+  const seen = [];
+  const fetchImpl = async (url, opts) => { seen.push({ url, opts }); return { ok: true, json: async () => ({ results: [{ trackId: 5 }] }) }; };
+  const apple = makeAppleClient({ fetchImpl, searchMs: 0, lightMs: 0, retry: makeRetry({ retries: 0 }),
+    searchProxy: { url: 'https://proxy.example/api/itunes-search', secret: 's3' } });
+  assert.deepEqual(await apple.searchRank('theory test', 'GB', 5), { position: 1, total: 1 });
+  const u = new URL(seen[0].url);
+  assert.equal(u.origin + u.pathname, 'https://proxy.example/api/itunes-search');
+  assert.equal(u.searchParams.get('term'), 'theory test');
+  assert.equal(u.searchParams.get('country'), 'gb');
+  assert.equal(seen[0].opts.headers['x-proxy-secret'], 's3');
+  await apple.lookup([5], 'GB').catch(() => {});
+  assert.match(seen[1].url, /^https:\/\/itunes\.apple\.com\/lookup\?/);
+});

@@ -7,10 +7,11 @@ import { makeRetry, makeThrottle } from '../src/apple/net.js';
 import { checkCandidates, hintSeeds, hintsFor, parseAppQuery } from '../src/metrics/appwords.js';
 import { summarizeReviews } from '../src/metrics/reviews.js';
 import { allowedEmail } from './access';
+import { searchProxy } from './searchProxy';
 
 const LOOKUP_CHUNK = 100;
 const NICHE_REVIEW_APPS = 5;
-const apple = () => makeAppleClient({ searchMs: 1500, retry: makeRetry({ retries: 1, baseDelayMs: 2000 }) });
+const apple = () => makeAppleClient({ searchMs: 1500, searchProxy: searchProxy(), retry: makeRetry({ retries: 1, baseDelayMs: 2000 }) });
 const country = (cc) => (COUNTRIES.includes(cc) ? cc : 'US');
 
 export const check = internalQuery({ args: {}, handler: (ctx) => allowedEmail(ctx) });
@@ -107,7 +108,8 @@ export const checkRanks = action({
   args: { id: v.number(), country: v.string(), terms: v.array(v.string()) },
   handler: async (ctx, { id, country: cc, terms }) => {
     await guard(ctx);
-    const client = makeAppleClient({ searchThrottle: makeThrottle(3200), retry: makeRetry({ retries: 2, baseDelayMs: 10_000 }) });
+    const proxy = searchProxy();
+    const client = makeAppleClient({ searchThrottle: makeThrottle(proxy ? 1000 : 3200), searchProxy: proxy, retry: makeRetry({ retries: 2, baseDelayMs: 10_000 }) });
     const out = [];
     for (const term of terms.slice(0, CHECK_BATCH)) {
       try {

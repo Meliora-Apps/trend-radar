@@ -4,6 +4,15 @@
   "outputDirectory": "dist",
   "installCommand": "npm ci",
   "framework": null,
-  "git": { "deploymentEnabled": { "main": true } },
-  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)data'"
+  "git": {
+    "deploymentEnabled": {
+      "main": true
+    }
+  },
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)data'",
+  "functions": {
+    "api/itunes-search.js": {
+      "maxDuration": 30
+    }
+  }
 }

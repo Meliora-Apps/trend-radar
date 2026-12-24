@@ -185,6 +185,19 @@ test('Convex: pasii cu cautare se opresc la job.searchUntil (dar au cel putin SE
   assert.equal(full.job.searchUntil, undefined);
 });
 
+test('Convex: job.classifyMinMs da clasificarii mai mult timp decat SEARCH_MIN_MS (precomenzile raman la minim)', async () => {
+  const { date, plan } = await history();
+  const msPerRequest = 10_000;
+  const classifyMinMs = 2 * SEARCH_MIN_MS;
+  const words = await collectInChunks({ date, plan, apple: fakeApple(10), lane: 'words', msPerRequest, extra: { searchUntil: 0, classifyMinMs } });
+  const apps = await collectInChunks({ date, plan, apple: fakeApple(10), lane: 'apps', msPerRequest, extra: { searchUntil: 0, classifyMinMs } });
+  const most = classifyMinMs / msPerRequest + 1;
+  const few = SEARCH_MIN_MS / msPerRequest + 1;
+  assert.ok(words.parts.classify.length <= most && words.parts.classify.length >= most - 2, `clasificate: ${words.parts.classify.length}`);
+  assert.ok(apps.parts.upcoming.length <= few, `precomenzi: ${apps.parts.upcoming.length}`);
+  assert.equal(words.job.phase, 'done');
+});
+
 test('Convex: o cerere care nu mai incape in bucata (OutOfTime) ramane pentru bucata urmatoare, fara eroare', async () => {
   const date = '2026-03-11';
   const apple = fakeApple(10);

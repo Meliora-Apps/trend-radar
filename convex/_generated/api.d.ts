@@ -20,6 +20,7 @@ import type * as data from "../data.js";
 import type * as health from "../health.js";
 import type * as http from "../http.js";
 import type * as process from "../process.js";
+import type * as searchProxy from "../searchProxy.js";
 import type * as store from "../store.js";
 
 import type {
@@ -41,6 +42,7 @@ declare const fullApi: ApiFromModules<{
   health: typeof health;
   http: typeof http;
   process: typeof process;
+  searchProxy: typeof searchProxy;
   store: typeof store;
 }>;
 

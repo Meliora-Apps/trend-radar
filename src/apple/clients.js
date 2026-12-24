@@ -175,12 +175,19 @@ export function makeAppleClient({
   counter = makeCounter(),
   pacers = null,
   timeoutMs = FETCH_TIMEOUT_MS,
+  // { url, secret }: cautarea iTunes trece prin intermediarul de pe Vercel (api/itunes-search.js). Apple blocheaza
+  // cautarea de pe adresele comune ale Convex (403 din ~6 dec 2026), dar nu si de pe cele ale Vercel.
+  searchProxy = null,
 } = {}) {
   const light = makeThrottle(lightMs);
   const heavy = makeThrottle(searchMs);
   const search = searchThrottle ?? heavy;
   const call = (throttle, what, url, opts, parse) => {
     const pacer = pacers?.[what];
+    if (what === 'search' && searchProxy) {
+      url = `${searchProxy.url}?${new URL(url).search.slice(1)}`;
+      opts = { ...opts, headers: { ...opts?.headers, 'x-proxy-secret': searchProxy.secret } };
+    }
     const once = async () => {
       const r = await withTimeout(timeoutMs, what, async (signal) => {
         const res = await fetchImpl(url, signal ? { ...opts, signal } : opts);
