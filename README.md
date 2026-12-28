@@ -29,12 +29,18 @@ npm run local         # http://localhost:5173
   iar lista lui nu aduce categoria fiecărui app și numărul de voturi (categoria apare doar dacă alegi una).
   Cod: `web/charts.html|js|css`, `src/local/charts.js` (Apple + Google + instantanee), `src/local/storefronts.js` și
   `src/local/play-meta.js` (țările și categoriile verificate live), teste în `test/charts.test.js`.
-- **Căutare** în bara de sus, pe ambele pagini: scrii numele unui app și primești o singură listă din App Store și Google Play
-  (țara o alegi în panou), ca la AppMagic: iconița magazinului înaintea numelui, editor, notă și preț; un app găsit în ambele
-  magazine (același nume și editor) apare o dată, cu ambele iconițe. Filtrul „All / App Store / Google Play” îl restrânge. Pe
-  pagina topurilor, țara din panou urmează țara topului afișat. Un clic pe rând deschide appul în magazin (filă nouă).
+- **Căutare** în bara de sus, pe ambele pagini: scrii numele unui app sau joc și primești o singură listă din App Store, Google
+  Play și **Steam** (țara o alegi în panou), ca la AppMagic: iconița magazinului înaintea numelui, editor, notă și preț; un app
+  mobil găsit în ambele magazine (același nume și editor) apare o dată, cu ambele iconițe. Filtrul „All / App Store / Google
+  Play / Steam” îl restrânge. Pe pagina topurilor, țara din panou urmează țara topului afișat. Un clic pe rând deschide appul în
+  magazin (filă nouă).
+  Steam vine din căutarea publică a magazinului Steam (`store.steampowered.com/api/storesearch`, fără cheie, cel mult 10
+  rezultate): imagine lată (capsulă), platformele (Windows / macOS / Linux) în loc de editor, nota Metacritic („MC 83”, dacă
+  există) și prețul în moneda țării, cu prețul vechi tăiat când e reducere. Steam nu dă în această căutare editorul, categoria,
+  notele utilizatorilor și nici dacă un joc e gratuit (un joc fără preț poate fi gratuit, demo, conținut aditional sau nelansat:
+  nu se scrie nimic), de aceea jocurile Steam rămân rânduri separate, nu se contopesc cu aplicațiile mobile cu același nume.
   Cod: `web/topbar.js|css`, `src/local/search.js` (`/search-api`, cache 5 minute; Apple limitează cautările: la 403/429 se
-  arată doar celălalt magazin, cu un avertisment).
+  arată doar celelalte magazine, cu un avertisment; la fel pentru Steam).
 - Se reface exportul (după ce adaugi zile noi în `data/`) cu `npm run local:build`, apoi „Reîncarcă datele” pe site.
 - Zile noi de la Apple: `node src/collect/cli.js --country US` (și GB, DE, FR, IT, ES; ~30 de minute pe țară), apoi `npm run local:build`.
 - Pe Node 22.15 `node:sqlite` are o greșeală (instrucțiunea e „finalizată” în mijlocul iterării); scriptul de build o ocolește

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getChart, BadRequest, appleApp, playApp, jsonEndpoint } from '../src/local/charts.js';
-import { searchApps, mergeResults, sameApp } from '../src/local/search.js';
+import { searchApps, mergeResults, sameApp, steamApp } from '../src/local/search.js';
 import { STOREFRONTS } from '../src/local/storefronts.js';
 import { PLAY_COUNTRIES, PLAY_CATEGORIES, playCategoryLabel } from '../src/local/play-meta.js';
 
@@ -86,6 +86,91 @@ test('search: un nume nu se imbina de doua ori cu acelasi rand din Google Play',
   const row = (id, store) => ({ id, name: 'Maps', seller: 'Acme Corp', icon: '', genreName: null, rating: 4, ratings: 1, price: 'Free', url: `https://x/${store}/${id}` });
   const out = mergeResults([row(1, 'apple'), row(2, 'apple')], [row('g', 'google')]);
   assert.deepEqual(out.map((e) => e.apps.length), [2, 1], 'al doilea Maps din Apple ramane singur');
+});
+
+// ---------- Steam (src/local/search.js) ----------
+test('search: Steam refuza tara necunoscuta si textul scurt (fara cereri de retea)', async () => {
+  await sRejects({ store: 'steam', country: 'zz', term: 'portal' }, /Unknown country/);
+  await sRejects({ store: 'steam', country: '../x', term: 'portal' }, /Unknown country/);
+  await sRejects({ store: 'steam', country: 'us', term: 'p' }, /at least 2/);
+});
+
+test('steamApp: aceleasi campuri ca appleApp / playApp, pret in sutimi, reducere, Metacritic, platforme, doar linkuri Steam', () => {
+  const item = { type: 'app', id: 413150, name: 'Stardew Valley', tiny_image: 'https://shared.akamai.steamstatic.com/x.jpg', metascore: '89', platforms: { windows: true, mac: true, linux: false }, price: { currency: 'USD', initial: 1499, final: 999 } };
+  const s = steamApp(item, 'us');
+  assert.deepEqual(Object.keys(s).filter((k) => !['was', 'metascore'].includes(k)).sort(), Object.keys(appleApp({ trackId: 1, trackName: 'x' }, 'us')).sort());
+  assert.equal(s.price, '$9.99');
+  assert.equal(s.was, '$14.99', 'pretul fara reducere, doar cand e reducere');
+  assert.equal(s.metascore, 89);
+  assert.equal(s.genreName, 'Windows · macOS');
+  assert.equal(s.url, 'https://store.steampowered.com/app/413150/?cc=us');
+  assert.equal(s.seller, '');
+
+  const full = steamApp({ ...item, price: { currency: 'USD', initial: 1499, final: 1499 }, metascore: '' }, 'us');
+  assert.equal(full.was, null, 'fara reducere');
+  assert.equal(full.metascore, null, 'fara nota');
+
+  const free = steamApp({ id: 570, name: 'Dota 2', tiny_image: 'http://insecure/x.jpg', platforms: {} }, 'us');
+  assert.equal(free.price, null, 'fara pret: nu se scrie nimic (gratuit, demo sau nelansat nu se pot deosebi)');
+  assert.equal(free.icon, '', 'doar https');
+  assert.equal(free.genreName, null);
+  assert.equal(steamApp({ ...item, type: 'bundle', id: 9 }, 'ro').url, 'https://store.steampowered.com/bundle/9/?cc=ro');
+  assert.equal(steamApp({ ...item, type: 'weird' }, 'ro').url, 'https://store.steampowered.com/app/413150/?cc=ro', 'tip necunoscut = pagina de joc');
+});
+
+test('steamApp: Steam da pretul in sutimi si la monedele fara subdiviziuni (1480 yeni = 148000)', () => {
+  const price = (currency, final) => steamApp({ id: 1, name: 'x', price: { currency, initial: final, final } }, 'us').price?.replace(/ /g, ' '); // Intl scrie un spatiu nedespartibil intre cod si suma
+  assert.equal(price('JPY', 148000), '¥1,480');
+  assert.equal(price('KRW', 1600000), '₩16,000');
+  assert.equal(price('EUR', 1399), '€13.99');
+  assert.equal(price('USD', 1000), '$10.00', 'monedele cu subdiviziuni isi pastreaza zecimalele');
+  assert.equal(price('IDR', 12000000), 'IDR 120,000', 'fara ",00" la sume intregi mari');
+  assert.equal(steamApp({ id: 1, name: 'x', price: { currency: 'zzz!', initial: 1, final: 1 } }, 'us').price, null, 'moneda nevalida');
+});
+
+test('search: jocurile Steam vin langa aplicatii la acelasi loc si nu se imbina cu ele', () => {
+  const row = (id, name, seller, store) => ({ id, name, seller, icon: '', genreName: null, rating: 4, ratings: 1, price: 'Free', url: `https://x/${store}/${id}` });
+  const steam = (id, name) => ({ ...steamApp({ id, name, metascore: '90', price: { currency: 'USD', initial: 2000, final: 1000 } }, 'us') });
+  const out = mergeResults(
+    [row(1, 'Terraria', 'Acme Games', 'apple'), row(2, 'Maps', 'Acme Games', 'apple')],
+    [row('g0', 'Terraria', 'Acme Games', 'google')],
+    [steam(105600, 'Terraria'), steam(7, 'Maps')],
+  );
+  assert.deepEqual(out.map((e) => `${e.name}:${e.apps.map((a) => a.store)}`), ['Terraria:apple,google', 'Terraria:steam', 'Maps:apple', 'Maps:steam']);
+  const sInfo = out[1].apps[0];
+  assert.equal(sInfo.metascore, 90);
+  assert.equal(sInfo.was, '$20.00');
+  assert.equal(sInfo.rating, null);
+  assert.deepEqual(Object.keys(out[0].apps[0]).sort(), ['id', 'price', 'rating', 'ratings', 'store', 'url'], 'apps mobile nu primesc campurile Steam');
+  assert.equal(mergeResults([row(1, 'A', 'Bb Cc', 'apple')], []).length, 1, 'fara lista Steam merge ca inainte');
+});
+
+test('search: cautare doar in Steam (cerere simulata): lista din storesearch, in ordinea Steam, cu eroare clara la 429', async () => {
+  const realFetch = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (url) => {
+    seen.push(String(url));
+    if (String(url).includes('term=limited')) return { ok: false, status: 429 };
+    return { ok: true, json: async () => ({ total: 2, items: [
+      { type: 'app', id: 730, name: 'Counter-Strike 2', tiny_image: 'https://s/730.jpg', platforms: { windows: true, linux: true } },
+      { type: 'app', id: 10, name: 'Counter-Strike', tiny_image: 'https://s/10.jpg', metascore: '88', platforms: { windows: true }, price: { currency: 'USD', initial: 999, final: 999 } },
+    ] }) };
+  };
+  try {
+    const r = await searchApps({ store: 'steam', country: 'RO', term: '  steam   test ' });
+    assert.equal(r.country, 'ro');
+    assert.equal(r.term, 'steam test');
+    assert.deepEqual(r.results.map((e) => e.name), ['Counter-Strike 2', 'Counter-Strike']);
+    assert.equal(r.results[1].apps[0].price, '$9.99');
+    assert.equal(r.results[1].apps[0].store, 'steam');
+    assert.equal(seen.length, 1);
+    assert.match(seen[0], /^https:\/\/store\.steampowered\.com\/api\/storesearch\/\?term=steam\+test&cc=ro&l=en$/);
+    await searchApps({ store: 'steam', country: 'ro', term: 'steam test' });
+    assert.equal(seen.length, 1, 'a doua cautare identica vine din cache');
+    await assert.rejects(() => searchApps({ store: 'steam', country: 'us', term: 'limited' }), /Steam is limiting searches/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });
 
 test('charts: appleApp si playApp dau aceleasi campuri, cu linkuri doar spre magazinul real', () => {
