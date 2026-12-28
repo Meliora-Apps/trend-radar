@@ -1,0 +1,66 @@
+/* Pagina separata „Top Charts” (web/charts.html), doar varianta locala. */
+:root {
+  --bg: #121211; --surface: #1a1a19; --surface-2: #232321; --line: #2f2f2c; --text: #f0efec; --muted: #8f8e86;
+  --accent: #3987e5; --accent-bg: #172a45; --up: #34d399; --down: #f87171; --radius: 12px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+a { color: inherit; text-decoration: none; }
+button, select { font: inherit; color: inherit; }
+
+
+main { max-width: 1180px; margin: 0 auto; padding: 28px 28px 60px; }
+.page-head h1 { margin: 0; font-size: 28px; letter-spacing: -0.4px; }
+.sub { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+.updated { margin: 4px 0 0; color: var(--muted); font-size: 12px; min-height: 18px; }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; margin: 22px 0 18px; }
+.seg { display: flex; gap: 2px; padding: 3px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.seg button { border: 0; background: transparent; color: var(--muted); padding: 7px 14px; border-radius: 7px; font-weight: 600; cursor: pointer; }
+.seg button:hover:not(:disabled):not(.on) { color: var(--text); }
+.seg button.on { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+.sel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; min-width: 190px; cursor: pointer; }
+.sel:focus-visible, .seg button:focus-visible, .refresh:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.refresh { margin-left: auto; background: transparent; border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; color: var(--muted); font-weight: 600; cursor: pointer; }
+.refresh:hover:not(:disabled) { color: var(--text); border-color: #45453f; }
+.refresh:disabled { opacity: 0.5; cursor: wait; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; min-width: 720px; }
+th { text-align: left; padding: 13px 18px; font-size: 11px; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); background: var(--surface-2); border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 11px 18px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: #1f1f1d; }
+th.r, td.r { text-align: right; }
+.rank { white-space: nowrap; width: 110px; }
+.rk { font-weight: 700; display: inline-block; min-width: 38px; }
+.mv { font-size: 12px; font-weight: 600; }
+.mv.up { color: var(--up); } .mv.down { color: var(--down); } .mv.flat { color: var(--muted); }
+.new { font-size: 10px; font-weight: 700; letter-spacing: 0.4px; padding: 1px 6px; border-radius: 99px; background: var(--accent-bg); color: var(--accent); }
+.app { display: flex; align-items: center; gap: 14px; }
+.app:hover b { text-decoration: underline; text-decoration-color: #555; }
+.ico { width: 46px; height: 46px; border-radius: 11px; flex: none; background: var(--surface-2); display: block; }
+.app b { display: block; font-weight: 600; }
+.app small { display: block; color: var(--muted); font-size: 12px; }
+.cat { color: var(--muted); }
+.stars { color: #fbbf24; }
+.stars span, .muted { color: var(--muted); }
+.price { display: inline-block; min-width: 54px; text-align: center; padding: 3px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; background: var(--surface-2); }
+.price.paid { background: var(--accent-bg); color: var(--accent); }
+
+.sk td { padding: 17px 18px; }
+.sk i { display: block; height: 14px; border-radius: 6px; background: linear-gradient(90deg, var(--surface-2), #2c2c2a, var(--surface-2)); background-size: 200% 100%; animation: sh 1.2s infinite; }
+@keyframes sh { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .sk i { animation: none; } }
+
+.msg { padding: 44px 20px; text-align: center; color: var(--muted); }
+.msg.bad { color: #fca5a5; }
+.msg button { margin-top: 12px; background: var(--accent); color: #fff; border: 0; border-radius: 9px; padding: 8px 16px; font-weight: 700; cursor: pointer; }
+.foot { color: var(--muted); font-size: 12px; margin: 14px 2px 0; }
+
+@media (max-width: 720px) {
+  .top, main { padding-left: 14px; padding-right: 14px; }
+  .sel { min-width: 0; flex: 1 1 150px; }
+  .refresh { margin-left: 0; }
+}

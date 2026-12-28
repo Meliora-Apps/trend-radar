@@ -10,6 +10,45 @@ Specificația: `../02-specificatie-trend-radar.md`.
 Totul rulează în **Convex** (producție), singur, în fiecare zi. Site-ul: https://trend-radar.meliorapps.uk
 (logare Google, doar emailurile aprobate). Nu mai e nevoie de Mac sau de GitHub Actions.
 
+## Varianta locală (fără email, fără logare Google, fără Convex)
+Rulează pe calculatorul tău, din fișierele din `data/`. Cererile live către Apple (pagina unei aplicații, recenzii,
+„Caută aplicație”) merg direct de pe calculatorul tău. Datele nu sunt actualizate singure: sunt cele din `data/`.
+
+```
+npm install
+npm run local:build   # data/ -> local.db -> local-export/ (prima dată ~3 minute; apoi doar ce e nou)
+npm run local         # http://localhost:5173
+```
+
+- **Top Charts** (doar local) e o pagină separată: http://localhost:5173/charts (bara de sus cu comutatorul „ASO Radar | Top Charts”
+  e aceeași, la același loc, pe ambele pagini: `web/topbar.js|css`). Topul **App Store** și al **Google Play** pe țară, live: gratuite / plătite / încasări, pe categorii,
+  primele 100, cu iconiță, rating, preț și mișcarea în top (↑/↓, față de un instantaneu salvat în `chart-snapshots/`; apare
+  după prima zi). Magazinul, țara, tipul și categoria rămân în adresa paginii. Nu depinde de `data/` și nu atinge aplicația ASO.
+  App Store vine direct de la Apple (96 de țări). Google Play nu are API public pentru topuri, așa că vine din pachetul
+  `google-play-scraper` (dependență de dezvoltare, 96 de țări, 54 de categorii): poate cădea dacă Google își schimbă pagina,
+  iar lista lui nu aduce categoria fiecărui app și numărul de voturi (categoria apare doar dacă alegi una).
+  Cod: `web/charts.html|js|css`, `src/local/charts.js` (Apple + Google + instantanee), `src/local/storefronts.js` și
+  `src/local/play-meta.js` (țările și categoriile verificate live), teste în `test/charts.test.js`.
+- **Căutare** în bara de sus, pe ambele pagini: scrii numele unui app sau joc și primești o singură listă din App Store, Google
+  Play și **Steam** (țara o alegi în panou), ca la AppMagic: iconița magazinului înaintea numelui, editor, notă și preț; un app
+  mobil găsit în ambele magazine (același nume și editor) apare o dată, cu ambele iconițe. Filtrul „All / App Store / Google
+  Play / Steam” îl restrânge. Pe pagina topurilor, țara din panou urmează țara topului afișat. Un clic pe rând deschide appul în
+  magazin (filă nouă).
+  Steam vine din căutarea publică a magazinului Steam (`store.steampowered.com/api/storesearch`, fără cheie, cel mult 10
+  rezultate): imagine lată (capsulă), platformele (Windows / macOS / Linux) în loc de editor, nota Metacritic („MC 83”, dacă
+  există) și prețul în moneda țării, cu prețul vechi tăiat când e reducere. Steam nu dă în această căutare editorul, categoria,
+  notele utilizatorilor și nici dacă un joc e gratuit (un joc fără preț poate fi gratuit, demo, conținut aditional sau nelansat:
+  nu se scrie nimic), de aceea jocurile Steam rămân rânduri separate, nu se contopesc cu aplicațiile mobile cu același nume.
+  Cod: `web/topbar.js|css`, `src/local/search.js` (`/search-api`, cache 5 minute; Apple limitează cautările: la 403/429 se
+  arată doar celelalte magazine, cu un avertisment; la fel pentru Steam).
+- Se reface exportul (după ce adaugi zile noi în `data/`) cu `npm run local:build`, apoi „Reîncarcă datele” pe site.
+- Zile noi de la Apple: `node src/collect/cli.js --country US` (și GB, DE, FR, IT, ES; ~30 de minute pe țară), apoi `npm run local:build`.
+- Pe Node 22.15 `node:sqlite` are o greșeală (instrucțiunea e „finalizată” în mijlocul iterării); scriptul de build o ocolește
+  singur (`src/local/sqlite-fix.js`). `npm test` pe Node 22.15: 3 teste cad din același motiv; cu
+  `node --import ./src/local/sqlite-fix.js --test` trec toate.
+- Fișiere noi: `src/export/local-build.js`, `src/local/live.js`, `src/local/sqlite-fix.js`, `web/local-main.js`, `web/local.css`, `web/topbar.js|css`, `web/util.js`, `src/local/search.js`, `vite.local.config.js`.
+  Varianta online (Convex + Google) nu e atinsă.
+
 ## Cum funcționează
 - **Colectarea** (`convex/collect.js`, cron zilnic 03:17 UTC): cele 6 țări în paralel, fiecare pe două benzi
   care merg în paralel: cuvintele (sugestii, extindere, clasificare) și app-urile (topuri, lansări noi, lookup,

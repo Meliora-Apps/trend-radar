@@ -1,0 +1,89 @@
+// Cererile "live" catre Apple pentru varianta locala (npm run local): aceleasi raspunsuri ca actiunile din
+// convex/apple.js, dar fara logare. Serverul de dezvoltare (vite.local.config.js) le primeste de la browser.
+import { makeAppleClient, COUNTRIES } from '../apple/clients.js';
+import { makeRetry, makeThrottle } from '../apple/net.js';
+import { checkCandidates, hintSeeds, hintsFor, parseAppQuery } from '../metrics/appwords.js';
+import { summarizeReviews } from '../metrics/reviews.js';
+
+const LOOKUP_CHUNK = 100;
+const NICHE_REVIEW_APPS = 5;
+const CHECK_MAX = 40;
+const CHECK_HINT_SEEDS = 3;
+const CHECK_BATCH = 6;
+const apple = () => makeAppleClient({ searchMs: 1500, retry: makeRetry({ retries: 1, baseDelayMs: 2000 }) });
+const country = (cc) => (COUNTRIES.includes(cc) ? cc : 'US');
+
+async function lookupAll(client, ids, cc) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += LOOKUP_CHUNK) out.push(...await client.lookup(ids.slice(i, i + LOOKUP_CHUNK), cc));
+  const byId = new Map(out.map((a) => [a.id, a]));
+  return ids.map((id) => byId.get(id)).filter(Boolean);
+}
+
+export const liveActions = {
+  async lookup({ ids, country: cc }) {
+    return ids.length ? lookupAll(apple(), ids.slice(0, LOOKUP_CHUNK), country(cc)) : [];
+  },
+
+  async liveApps({ term, country: cc }) {
+    const client = apple();
+    const t = term.trim().toLowerCase();
+    if (!t) throw new Error('term lipsa');
+    return lookupAll(client, (await client.topApps(t, country(cc))).map((a) => a.id), country(cc));
+  },
+
+  async appDetail({ id, country: cc }) {
+    const client = apple();
+    const detail = await client.appDetail(id, country(cc));
+    const similar = detail?.similarIds?.length ? await lookupAll(client, detail.similarIds, country(cc)).catch(() => []) : [];
+    return { country: country(cc), detail, similar };
+  },
+
+  async reviews({ id, country: cc }) {
+    const client = apple();
+    const first = await client.reviews(id, country(cc), 1);
+    const second = first.length >= 50 ? await client.reviews(id, country(cc), 2).catch(() => []) : [];
+    return summarizeReviews([...first, ...second]);
+  },
+
+  async nicheReviews({ term, country: cc, ids }) {
+    const client = apple();
+    const c = country(cc);
+    const t = term.trim().toLowerCase();
+    const top = ids?.length ? ids : (await client.topApps(t, c)).map((a) => a.id);
+    const apps = await lookupAll(client, top.slice(0, NICHE_REVIEW_APPS), c);
+    const all = [];
+    for (const a of apps) all.push(...(await client.reviews(a.id, c, 1).catch(() => [])).map((r) => ({ ...r, app: a.name })));
+    const names = new Set(apps.flatMap((a) => a.name.toLowerCase().split(/[^\p{L}\p{N}']+/u)).filter(Boolean));
+    return { ...summarizeReviews(all, 12, names), apps: apps.map((a) => ({ id: a.id, name: a.name, icon: a.icon })) };
+  },
+
+  async checkPlan({ country: cc, name, subtitle, known }) {
+    const client = apple();
+    const hints = [];
+    for (const s of hintSeeds(name, CHECK_HINT_SEEDS)) hints.push(...hintsFor(s, await client.suggest(s, country(cc)).catch(() => [])));
+    return checkCandidates({ name, subtitle, known: known.slice(0, CHECK_MAX), hints, max: CHECK_MAX });
+  },
+
+  async checkRanks({ id, country: cc, terms }) {
+    const client = makeAppleClient({ searchThrottle: makeThrottle(3200), retry: makeRetry({ retries: 2, baseDelayMs: 10_000 }) });
+    const out = [];
+    for (const term of terms.slice(0, CHECK_BATCH)) {
+      try {
+        out.push({ term, ...await client.searchRank(term, country(cc), id) });
+      } catch (err) {
+        out.push({ term, position: null, total: 0, error: err.message });
+      }
+    }
+    return out;
+  },
+
+  async findApps({ query: text, country: cc }) {
+    const q = parseAppQuery(text);
+    if (!q) return { country: country(cc), apps: [] };
+    const client = apple();
+    const c = country(q.country ?? cc);
+    const ids = q.id ? [q.id] : (await client.topApps(q.term, c)).map((a) => a.id);
+    return { country: c, apps: ids.length ? await lookupAll(client, ids, c) : [] };
+  },
+};

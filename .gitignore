@@ -8,3 +8,6 @@ local.db-*
 node_modules/
 .vercel
 .env*
+local-export/
+local-export.tmp/
+chart-snapshots/

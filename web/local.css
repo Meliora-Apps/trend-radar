@@ -1,0 +1,7 @@
+/* Doar varianta locală: bara de sus comună (web/topbar.js) stă deasupra barei laterale și a conținutului ASO. */
+body { grid-template-rows: auto 1fr; }
+.topbar { grid-column: 1 / -1; }
+.side { top: var(--topbar-h); height: calc(100vh - var(--topbar-h)); }
+.side .brand { display: none; } /* marca e acum în bara de sus */
+th { top: var(--topbar-h); } /* capul tabelului lipit nu intră sub bara de sus */
+html { scroll-padding-top: calc(var(--topbar-h) + 8px); }
