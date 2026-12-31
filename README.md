@@ -85,7 +85,8 @@ npm run local         # http://localhost:5173
   `test/split.test.js`, care verifică și că filtrele din browser dau exact listele serverului local).
 - **Planul zilei următoare** (`src/compute/plan.js`): ce începuturi de cuvinte se extind și ce se clasifică.
 - **Calcule:** `src/metrics/` (funcții pure, testate).
-- **Site-ul**: Vercel, din `web/` (Vite) + interfața din `src/local/public/`; `web/remote-api.js` citește fișierele din Convex.
+- **Unde rulează**: din 31 decembrie 2026, pe serverul nostru netcup-1 (`deploy/netcup`): backend-ul Convex open source și site-ul, la o singură adresă. Funcțiile: `deploy/netcup/convex.sh deploy -y`; site-ul: `deploy/netcup/deploy.sh`; un push nu mai publică nimic. Copii în fiecare noapte, apoi criptate în Cloudflare R2 (depozitul servers, `docs/backups.md`).
+- **Site-ul**: din `web/` (Vite) + interfața din `src/local/public/`; `web/remote-api.js` citește fișierele din Convex.
 
 ## Comenzi
 | Comandă | Ce face |
@@ -103,7 +104,7 @@ npm run local         # http://localhost:5173
 Starea zilei: tabela `runs` din dashboard-ul Convex (status, jurnal, ritmul cererilor); a calculului: tabela `calcs`.
 
 Variabile în Convex (producție): `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `JWT_PRIVATE_KEY`, `JWKS`, `SITE_URL`, `INGEST_SECRET`,
-`COLLECT_ENABLED=1` (doar în producție: pornește cron-ul colectării). Vercel: `CONVEX_DEPLOY_KEY`.
+`COLLECT_ENABLED=1` (doar în producție: pornește cron-ul colectării). `SEARCH_PROXY_*` nu sunt setate pe serverul nostru: de acolo Apple răspunde direct.
 
 Lista de acces (din terminal):
 
@@ -113,4 +114,4 @@ npx convex run --prod admin:revoke '{"email":"cineva@gmail.com"}'
 npx convex run --prod admin:list
 ```
 
-În Google Cloud, clientul OAuth (Web) are redirect URI `https://<deployment>.convex.site/api/auth/callback/google`. `DEV_LOGIN_SECRET` se setează doar pe un Convex local, pentru teste fără Google (`npm run web`).
+În Google Cloud, clientul OAuth (Web) are redirect URI `https://trend-radar.meliorapps.uk/api/auth/callback/google`. `DEV_LOGIN_SECRET` se setează doar pe un Convex local, pentru teste fără Google (`npm run web`).
