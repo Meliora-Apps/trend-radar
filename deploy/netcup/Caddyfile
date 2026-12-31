@@ -1,0 +1,28 @@
+# The site and its backend on one address: Google's sign-in and the uploads are the backend's HTTP actions (3211),
+# the rest of /api is Convex itself (3210), everything else is a file.
+{
+	admin off
+	auto_https off
+}
+:8080 {
+	encode zstd gzip
+	@actions path /api/auth/* /ingest/* /.well-known/*
+	handle @actions {
+		reverse_proxy trend-radar-backend:3211 {
+			lb_try_duration 30s
+			lb_try_interval 250ms
+		}
+	}
+	@convex path /api/* /version
+	handle @convex {
+		reverse_proxy trend-radar-backend:3210 {
+			lb_try_duration 30s
+			lb_try_interval 250ms
+		}
+	}
+	handle {
+		root * /srv
+		header /index.html Cache-Control "no-cache"
+		file_server
+	}
+}

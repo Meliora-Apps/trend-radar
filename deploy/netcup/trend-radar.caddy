@@ -1,0 +1,8 @@
+# Trend Radar (/srv/trend-radar), put in /srv/proxy/sites/ by deploy/netcup/deploy.sh. TLS ends at Cloudflare.
+http://trend-radar.meliorapps.uk {
+	reverse_proxy trend-radar-web:8080 {
+		lb_try_duration 30s
+		lb_try_interval 250ms
+		header_up X-Forwarded-Proto https
+	}
+}

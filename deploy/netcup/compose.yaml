@@ -1,0 +1,52 @@
+# Trend Radar on netcup-1, in /srv/trend-radar; deploy/netcup/deploy.sh puts it there.
+#   backend  Convex's open-source backend (database, functions, files), one copy, SQLite in the volume "data"
+#   web      the site's static files and the API, one address: Caddy
+#   backup   nightly copies into the volume "backups"
+# Nothing publishes a port to the internet. 127.0.0.1:13240 is for the Convex CLI over SSH (convex.sh).
+name: trend-radar
+services:
+  backend:
+    image: ghcr.io/convex/convex-backend@sha256:3556a7d15dfd037b0c82c2dba3f4d7103eb800a1d11de4112a5460f336f8a06b
+    labels: { meliora.rollout: stop-first }
+    restart: unless-stopped
+    stop_grace_period: 30s
+    stop_signal: SIGINT
+    ports: ["127.0.0.1:13240:3210"]
+    environment:
+      INSTANCE_NAME: trend-radar
+      INSTANCE_SECRET: ${INSTANCE_SECRET:?}
+      CONVEX_CLOUD_ORIGIN: https://trend-radar.meliorapps.uk
+      CONVEX_SITE_ORIGIN: https://trend-radar.meliorapps.uk
+      DISABLE_BEACON: "true"
+      REDACT_LOGS_TO_CLIENT: "true"
+      RUST_LOG: warn
+    volumes: ["data:/convex/data"]
+    # A name of its own: "backend" on the shared network "proxy" is any stack's.
+    networks: { default: { aliases: [trend-radar-backend] } }
+    deploy: { resources: { limits: { memory: 4g, cpus: "4" } } }
+    healthcheck: { test: ["CMD", "curl", "-fsS", "http://localhost:3210/version"], interval: 10s, timeout: 5s, retries: 6, start_period: 30s }
+  web:
+    image: trend-radar-web:${TAG:?}
+    labels: { meliora.rollout: start-first }
+    restart: unless-stopped
+    networks: { default: {}, proxy: { aliases: [trend-radar-web] } }
+    read_only: true
+    tmpfs: [/tmp, /data, /config]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    deploy: { resources: { limits: { memory: 128m, cpus: "1" } } }
+    healthcheck: { test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"], interval: 10s, timeout: 3s, retries: 6, start_period: 5s }
+  backup:
+    image: node:24-alpine
+    labels: { meliora.rollout: stop-first }
+    restart: unless-stopped
+    command: node /app/backup.mjs
+    volumes: ["data:/data", "backups:/backups", "./backup.mjs:/app/backup.mjs:ro"]
+    network_mode: none
+    deploy: { resources: { limits: { memory: 512m, cpus: "1" } } }
+    healthcheck: { test: ["CMD", "node", "/app/backup.mjs", "--check"], interval: 1m, timeout: 10s, start_period: 30s, start_interval: 3s }
+networks:
+  proxy: { external: true }
+volumes:
+  data: {}
+  backups: {}
